@@ -106,12 +106,12 @@ def create(
     block.server.description.add_state("open", (False, True))
     block.server.description.add_state("powered", (False, True))
     block.server.permutation(~Query.BlockState("open")).add(
-        BlockCollisionBox(origin=(-8, 0, -8), size=(16, 3, 16)),
-        BlockSelectionBox(origin=(-8, 0, -8), size=(16, 3, 16)),
+        BlockCollisionBox().add_box(origin=(-8, 0, -8), size=(16, 3, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -8), size=(16, 3, 16)),
     )
     block.server.permutation(Query.BlockState("open")).add(
-        BlockCollisionBox(origin=(-8, 0, 5), size=(16, 16, 3)),
-        BlockSelectionBox(origin=(-8, 0, 5), size=(16, 16, 3)),
+        BlockCollisionBox().add_box(origin=(-8, 0, 5), size=(16, 16, 3)),
+        BlockSelectionBox().set_box(origin=(-8, 0, 5), size=(16, 16, 3)),
     )
 
     mining = BlockDestructibleByMining(seconds_to_destroy=3)

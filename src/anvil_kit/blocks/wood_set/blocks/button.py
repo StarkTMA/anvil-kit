@@ -95,12 +95,12 @@ def create(
     block.server.description.add_state("powered", (False, True))
     block.server.permutation(Query.BlockState("powered")).add(
         BlockRedstoneProducer(power=15, strongly_powered_face=BlockFaceValues.South),
-        BlockSelectionBox(origin=(-3, 0, -2), size=(6, 1, 4)),
+        BlockSelectionBox().set_box(origin=(-3, 0, -2), size=(6, 1, 4)),
         BlockTick(interval_range=(20, 20), looping=True),
     )
     block.server.permutation(~Query.BlockState("powered")).add(
         BlockRedstoneProducer(power=0, strongly_powered_face=BlockFaceValues.South),
-        BlockSelectionBox(origin=(-3, 0, -2), size=(6, 2, 4)),
+        BlockSelectionBox().set_box(origin=(-3, 0, -2), size=(6, 2, 4)),
     )
 
     mining = BlockDestructibleByMining(seconds_to_destroy=0.75)
@@ -144,8 +144,8 @@ def create(
             BlockTexture(blockbench=MODEL, color=f"{wood}_planks"),
             render_method=BlockMaterial.Opaque,
         ),
-        BlockCollisionBox(origin=(-3, 0, -2), size=(6, 2, 4)),
-        BlockSelectionBox(origin=(-3, 0, -2), size=(6, 2, 4)),
+        BlockCollisionBox().add_box(origin=(-3, 0, -2), size=(6, 2, 4)),
+        BlockSelectionBox().set_box(origin=(-3, 0, -2), size=(6, 2, 4)),
         BlockMovable(movement_type="popped"),
         BlockFlammable(
             catch_chance_modifier=0, destroy_chance_modifier=0, lava_flammable="never"

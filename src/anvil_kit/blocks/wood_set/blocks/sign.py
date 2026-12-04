@@ -109,7 +109,7 @@ def create(
     block.server.permutation(~standing).add(
         BlockGeometry(blockbench=MODEL, collection="wall_sign"),
         _material(wood, f"{wood}_planks"),
-        BlockSelectionBox(origin=(-8, 4, -8), size=(16, 8, 1)),
+        BlockSelectionBox().set_box(origin=(-8, 4, -8), size=(16, 8, 1)),
     )
 
     mining = BlockDestructibleByMining(seconds_to_destroy=1)
@@ -131,7 +131,7 @@ def create(
         ),
         _material(wood, f"{wood}_standing_sign"),
         BlockCollisionBox(enabled=False),
-        BlockSelectionBox(origin=(-4, 0, -4), size=(8, 16, 8)),
+        BlockSelectionBox().set_box(origin=(-4, 0, -4), size=(8, 16, 8)),
         BlockMovable(movement_type="popped"),
         BlockFlammable(),
         BlockLiquidDetection().add_detection_rule(

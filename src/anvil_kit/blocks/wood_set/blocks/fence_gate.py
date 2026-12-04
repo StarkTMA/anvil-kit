@@ -101,7 +101,7 @@ def create(
         )
 
     block.server.permutation(~Query.BlockState("open")).add(
-        BlockCollisionBox(origin=(-8, 0, -2), size=(16, 24, 4))
+        BlockCollisionBox().add_box(origin=(-8, 0, -2), size=(16, 24, 4))
     )
     block.server.permutation(Query.BlockState("open")).add(
         BlockCollisionBox(enabled=False)
@@ -139,7 +139,7 @@ def create(
             BlockTexture(blockbench=MODEL, color=f"{wood}_planks"),
             render_method=BlockMaterial.Opaque,
         ),
-        BlockSelectionBox(origin=(-8, 0, -2), size=(16, 16, 4)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -2), size=(16, 16, 4)),
         BlockMovable(movement_type="popped"),
         BlockFlammable(),
         BlockLiquidDetection().add_detection_rule(

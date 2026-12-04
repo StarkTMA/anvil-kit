@@ -129,7 +129,9 @@ def create(
         (VerticalHalfValues.TOP, 1),
     ):
         for value in BlockCornerValues:
-            collision = BlockCollisionBox(origin=(-8, 0, -8), size=(16, 8, 16))
+            collision = BlockCollisionBox().add_box(
+                origin=(-8, 0, -8), size=(16, 8, 16)
+            )
             for origin, rules in QUADRANTS.values():
                 equal, rule_value = rules[rule_index]
                 if (value == rule_value) == equal:
@@ -180,7 +182,7 @@ def create(
             BlockTexture(blockbench=MODEL, color=f"{wood}_planks"),
             render_method=BlockMaterial.Opaque,
         ),
-        BlockSelectionBox(origin=(-8, 0, -8), size=(16, 16, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -8), size=(16, 16, 16)),
         BlockMovable(movement_type="push_pull"),
         BlockFlammable(),
         BlockLiquidDetection().add_detection_rule(

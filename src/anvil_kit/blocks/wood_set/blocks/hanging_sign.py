@@ -110,10 +110,10 @@ def create(
         )
 
     block.server.permutation(hung_under).add(
-        BlockSelectionBox(origin=(-7, 0, -1), size=(14, 16, 2))
+        BlockSelectionBox().set_box(origin=(-7, 0, -1), size=(14, 16, 2))
     )
     block.server.permutation(~hung_under).add(
-        BlockSelectionBox(origin=(-8, 0, -2), size=(16, 16, 4))
+        BlockSelectionBox().set_box(origin=(-8, 0, -2), size=(16, 16, 4))
     )
 
     mining = BlockDestructibleByMining(seconds_to_destroy=1)
