@@ -82,16 +82,16 @@ def create(
     top = half == VerticalHalfValues.TOP
 
     block.server.permutation(bottom & ~double).add(
-        BlockCollisionBox(origin=(-8, 0, -8), size=(16, 8, 16)),
-        BlockSelectionBox(origin=(-8, 0, -8), size=(16, 8, 16)),
+        BlockCollisionBox().add_box(origin=(-8, 0, -8), size=(16, 8, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -8), size=(16, 8, 16)),
     )
     block.server.permutation(top & ~double).add(
-        BlockCollisionBox(origin=(-8, 8, -8), size=(16, 8, 16)),
-        BlockSelectionBox(origin=(-8, 8, -8), size=(16, 8, 16)),
+        BlockCollisionBox().add_box(origin=(-8, 8, -8), size=(16, 8, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 8, -8), size=(16, 8, 16)),
     )
     block.server.permutation(double).add(
-        BlockCollisionBox(origin=(-8, 0, -8), size=(16, 16, 16)),
-        BlockSelectionBox(origin=(-8, 0, -8), size=(16, 16, 16)),
+        BlockCollisionBox().add_box(origin=(-8, 0, -8), size=(16, 16, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -8), size=(16, 16, 16)),
     )
 
     mining = BlockDestructibleByMining(seconds_to_destroy=3)

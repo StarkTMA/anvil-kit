@@ -133,8 +133,8 @@ def create(
             BlockTexture(blockbench=MODEL, color=f"{wood}_leaves"),
             render_method=BlockMaterial.AlphaTestSingleSidedToOpaque,
         ),
-        BlockCollisionBox(origin=(-8, 0, -8), size=(16, 16, 16)),
-        BlockSelectionBox(origin=(-8, 0, -8), size=(16, 16, 16)),
+        BlockCollisionBox().add_box(origin=(-8, 0, -8), size=(16, 16, 16)),
+        BlockSelectionBox().set_box(origin=(-8, 0, -8), size=(16, 16, 16)),
         BlockMovable(movement_type="push_pull"),
         BlockFlammable(catch_chance_modifier=60, destroy_chance_modifier=30),
         BlockLiquidDetection().add_detection_rule(

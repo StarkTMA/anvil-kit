@@ -89,7 +89,7 @@ def create(
                 boxes.append(ARMS[direction])
 
         size, origin = boxes[0]
-        collision = BlockCollisionBox(origin=origin, size=size)
+        collision = BlockCollisionBox().add_box(origin=origin, size=size)
         for size, origin in boxes[1:]:
             collision.add_box(origin=origin, size=size)
 
@@ -100,7 +100,7 @@ def create(
 
         block.server.permutation(" && ".join(terms)).add(
             collision,
-            BlockSelectionBox(
+            BlockSelectionBox().set_box(
                 origin=[min_x, 0, min_z], size=[max_x - min_x, 16, max_z - min_z]
             ),
         )

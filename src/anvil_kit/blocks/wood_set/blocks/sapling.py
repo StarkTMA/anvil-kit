@@ -80,7 +80,7 @@ def create(
             render_method=BlockMaterial.AlphaTestSingleSided,
         ),
         BlockCollisionBox(enabled=False),
-        BlockSelectionBox(origin=(-6, 0, -6), size=(12, 12, 12)),
+        BlockSelectionBox().set_box(origin=(-6, 0, -6), size=(12, 12, 12)),
         BlockFlammable(),
         BlockLiquidDetection().add_detection_rule(
             on_liquid_touches=BlockLiquidDetectionTouching.Popped,

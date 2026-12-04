@@ -129,12 +129,12 @@ def create(
         _material(wood, f"{wood}_door_top")
     )
     block.server.permutation(~Query.BlockState("open")).add(
-        BlockCollisionBox(origin=(-8, 0, 5), size=(16, 16, 3)),
-        BlockSelectionBox(origin=(-8, 0, 5), size=(16, 16, 3)),
+        BlockCollisionBox().add_box(origin=(-8, 0, 5), size=(16, 16, 3)),
+        BlockSelectionBox().set_box(origin=(-8, 0, 5), size=(16, 16, 3)),
     )
     block.server.permutation(Query.BlockState("open")).add(
-        BlockCollisionBox(origin=(5, 0, -8), size=(3, 16, 16)),
-        BlockSelectionBox(origin=(5, 0, -8), size=(3, 16, 16)),
+        BlockCollisionBox().add_box(origin=(5, 0, -8), size=(3, 16, 16)),
+        BlockSelectionBox().set_box(origin=(5, 0, -8), size=(3, 16, 16)),
     )
 
     for direction, rotation in CARDINAL_ROTATIONS.items():
