@@ -1,5 +1,5 @@
 """The potion variants: drinkable, splash and lingering, each made into one item. Made with
-`Potion.drinkable()`, `Potion.splash()` and `Potion.lingering()`."""
+`Potion.drinkable()`, `Potion.splash()` and `Potion.lingering()`, or added with `Potion.add()`."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
@@ -55,7 +55,8 @@ _NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 
 @dataclass(kw_only=True, eq=False)
 class PotionVariant:
-    """One item of a potion."""
+    """One item of a potion. Subclass this to build custom variants and attach them with
+    `potion.add(variant)`."""
 
     amplifier: int = 0
     """Effect level counted from 0 like the game: 0 is "I", 1 is "II"."""
@@ -76,25 +77,45 @@ class PotionVariant:
         }
 
     @property
-    def _numeral(self) -> str:
+    def numeral(self) -> str:
+        """Roman numeral for `amplifier` (0 -> "I", 1 -> "II")."""
         if 0 <= self.amplifier < len(_NUMERALS):
             return _NUMERALS[self.amplifier]
         return str(self.amplifier + 1)
 
-    def _create_item(self, potion: "Potion", index: int, projectile: Entity) -> Item:
+    def display_name(self, potion: "Potion") -> str:
+        """Two-line display name shown on the item (or a custom block)."""
         minutes, seconds = divmod(int(self.duration), 60)
         title = f"{self.potion_display} of {potion.title}"
-        subtitle = f"§9{potion.title} {self._numeral} ({minutes:02d}:{seconds:02d})"
+        subtitle = f"§9{potion.title} {self.numeral} ({minutes:02d}:{seconds:02d})"
+        return f"{title}\\n{subtitle}"
 
+    def texture_name(self, potion: "Potion") -> str:
+        """Short texture name in `potion_model.bbmodel` for this variant."""
+        return f"{potion.key}_{self.potion_type}_potion"
+
+    def script_module(self) -> str | None:
+        """Name of the built-in runtime module this variant requires, or `None`."""
+        return None
+
+    def projectile_slot(self, potion: "Potion") -> tuple[int, str] | None:
+        """`(type_property, texture_name)` for the shared projectile render controller,
+        or `None` if this variant is not thrown."""
+        return None
+
+    def create_item(
+        self, potion: "Potion", index: int, projectile: Entity | None
+    ) -> Item:
+        """Create and queue the item for this variant."""
         item = Item(f"{self.potion_type}_{potion.key}_potion_{index}")
         item.server.description.set_menu_category(
             ItemCategory.Equipment, is_hidden_in_commands=True
         )
         item.server.components.add(
-            ItemDisplayName(value=f"{title}\\n{subtitle}"),
+            ItemDisplayName(value=self.display_name(potion)),
             ItemIcon(
                 blockbench="potion_model",
-                color=f"{potion.key}_{self.potion_type}_potion",
+                color=self.texture_name(potion),
             ),
             ItemMaxStackSize(value=1),
             ItemStackedByData(value=False),
@@ -102,10 +123,10 @@ class PotionVariant:
         item.queue()
         return item
 
-    def _setup_projectile(
+    def setup_projectile(
         self, potion: "Potion", index: int, projectile: Entity
     ) -> None:
-        pass
+        """Configure events or properties on the shared projectile entity, if thrown."""
 
 
 @dataclass(kw_only=True, eq=False)
@@ -115,8 +136,13 @@ class Drinkable(PotionVariant):
     use_duration: float = 1.5
     """Seconds it takes to drink."""
 
-    def _create_item(self, potion: "Potion", index: int, projectile: Entity) -> Item:
-        item = super()._create_item(potion, index, projectile)
+    def script_module(self) -> str | None:
+        return "drinkable"
+
+    def create_item(
+        self, potion: "Potion", index: int, projectile: Entity | None
+    ) -> Item:
+        item = super().create_item(potion, index, projectile)
         item.server.components.add(
             PotionEffect(**self.effect(potion)),
             ItemUseModifiers(use_duration=self.use_duration),
@@ -132,46 +158,55 @@ class Drinkable(PotionVariant):
 
 
 @dataclass(kw_only=True, eq=False)
-class _Thrown(PotionVariant):
+class Thrown(PotionVariant):
     """Thrown as the shared potion projectile, which applies it where it lands."""
 
-    _projectile_type = 0
+    projectile_type = 0
     """The projectile's `type` property, read by splash.ts (1) and lingering.ts (2)."""
 
-    def _event_name(self, potion: "Potion", index: int) -> str:
+    def event_name(self, potion: "Potion", index: int) -> str:
         return f"{potion.key}_{self.potion_type}_{index}"
 
-    def _create_item(self, potion: "Potion", index: int, projectile: Entity) -> Item:
-        item = super()._create_item(potion, index, projectile)
+    def projectile_slot(self, potion: "Potion") -> tuple[int, str] | None:
+        return (self.projectile_type, self.texture_name(potion))
+
+    def create_item(
+        self, potion: "Potion", index: int, projectile: Entity | None
+    ) -> Item:
+        if projectile is None:
+            raise ValueError(
+                f"Potion '{potion.key}': thrown variant '{self.potion_type}' requires a projectile entity."
+            )
+        item = super().create_item(potion, index, projectile)
         item.server.components.add(
             ItemThrowable(),
             ItemProjectile(
-                projectile_entity=f"{projectile}<{self._event_name(potion, index)}>",
+                projectile_entity=f"{projectile}<{self.event_name(potion, index)}>",
                 minimum_critical_power=1,
             ),
         )
         return item
 
-    def _setup_projectile(
+    def setup_projectile(
         self, potion: "Potion", index: int, projectile: Entity
     ) -> None:
-        event = projectile.server.event(self._event_name(potion, index))
+        event = projectile.server.event(self.event_name(potion, index))
         properties = {
             "duration": round(self.duration * 20),
             "amplifier": self.amplifier,
-            "type": self._projectile_type,
+            "type": self.projectile_type,
             "effect_id": potion.effect_id,
-            **self._projectile_properties(),
+            **self.projectile_properties(),
         }
         for prop, value in properties.items():
             event.add_property(prop, value)
 
-    def _projectile_properties(self) -> dict[str, float]:
+    def projectile_properties(self) -> dict[str, float]:
         return {}
 
 
 @dataclass(kw_only=True, eq=False)
-class Splash(_Thrown):
+class Splash(Thrown):
     """Applies to every entity within `range` of where it lands."""
 
     duration: float = 135
@@ -179,14 +214,17 @@ class Splash(_Thrown):
     """Radius in blocks it reaches."""
     potion_type = "splash"
     potion_display = "Splash Potion"
-    _projectile_type = 1
+    projectile_type = 1
 
-    def _projectile_properties(self) -> dict[str, float]:
+    def script_module(self) -> str | None:
+        return "splash"
+
+    def projectile_properties(self) -> dict[str, float]:
         return {"splash_range": self.range}
 
 
 @dataclass(kw_only=True, eq=False)
-class Lingering(_Thrown):
+class Lingering(Thrown):
     """Leaves a cloud that applies to entities walking into it."""
 
     duration: float = 45
@@ -196,9 +234,12 @@ class Lingering(_Thrown):
     """Seconds the cloud lasts, if no entity shrinks it."""
     potion_type = "lingering"
     potion_display = "Lingering Potion"
-    _projectile_type = 2
+    projectile_type = 2
 
-    def _projectile_properties(self) -> dict[str, float]:
+    def script_module(self) -> str | None:
+        return "lingering"
+
+    def projectile_properties(self) -> dict[str, float]:
         return {
             "lingering_radius": self.radius,
             "lingering_lifetime": round(self.lifetime * 20),

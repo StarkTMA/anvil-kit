@@ -2,6 +2,13 @@
 TypeScript that applies them in game."""
 
 from .potion import Potion
-from .variants import PotionEffectParameters, PotionVariant
+from .variants import Drinkable, Lingering, PotionEffectParameters, PotionVariant, Splash
 
-__all__ = ["Potion", "PotionEffectParameters", "PotionVariant"]
+__all__ = [
+    "Drinkable",
+    "Lingering",
+    "Potion",
+    "PotionEffectParameters",
+    "PotionVariant",
+    "Splash",
+]
