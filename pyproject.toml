@@ -40,4 +40,5 @@ where = ["src"]
 [tool.setuptools.package-data]
 anvil_kit = [
     "blocks/wood_set/models/*",
+    "world/potions/models/*",
 ]
