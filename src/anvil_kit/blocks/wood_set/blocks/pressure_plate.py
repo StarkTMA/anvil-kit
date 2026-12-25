@@ -92,7 +92,7 @@ def create(
         BlockTransformation(translation=(0, 0, 0)),
     )
 
-    mining = BlockDestructibleByMining(seconds_to_destroy=2.5)
+    mining = BlockDestructibleByMining(base_time_to_destroy=2.5)
     for tier, speed in AXE_SPEEDS.items():
         mining.add_item_specific_speed(
             item=ItemTagFilter(tags=Query.AllTags([MinecraftItemTags.IsAxe, tier])),
@@ -100,7 +100,7 @@ def create(
         )
 
     geometry = BlockGeometry(blockbench=MODEL, collection="pressure_plate")
-    geometry.block_culling(culling_shape="custom").add_rule(
+    geometry.block_culling().add_rule(
         direction=BlockFaceValues.Down,
         bone="pressure_plate",
         face=BlockFaceValues.Down,

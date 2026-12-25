@@ -72,7 +72,7 @@ def create(
 
     block.server.components.add(
         BlockDisplayName(value=display_name),
-        BlockDestructibleByMining(seconds_to_destroy=0),
+        BlockDestructibleByMining(base_time_to_destroy=0),
         BlockGeometry(blockbench="minecraft:geometry.cross"),
         BlockMaterialInstance().face(
             BlockFaceValues.All,

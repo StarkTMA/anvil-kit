@@ -13,14 +13,14 @@ from anvil.api.actors.components import (
     EntityPushableByEntity,
 )
 from anvil.api.actors.entity import Entity
-from anvil.api.logic.molang import Molang, Query
+from anvil.api.logic.molang import Query
 
 if TYPE_CHECKING:
     from .potion import Potion
 
 
 def create_projectile() -> Entity:
-    """Create a single universal projectile entity for all potion types"""
+    """Create a single universal projectile entity for all thrown potion types."""
     entity = Entity("potion_projectile")
     entity.server.description.config(is_spawnable=False)
 
@@ -69,13 +69,20 @@ def create_projectile() -> Entity:
 
 
 def add_render_controller(
-    projectile: Entity, potion: "Potion", textures: list[str]
+    projectile: Entity, potion: "Potion", slots: dict[int, str]
 ) -> None:
-    """Draw `potion`'s textures on the projectile while it carries `potion.effect_id`."""
-    for texture in textures:
+    """Draw `potion`'s thrown textures on the projectile indexed directly by `type`."""
+    if not slots:
+        return
+
+    unique_textures = list(dict.fromkeys(slots.values()))
+    for texture in unique_textures:
         projectile.client.description.add_texture(
             blockbench="potion_model", color=texture
         )
+
+    fallback = unique_textures[0]
+    textures = [slots.get(index, fallback) for index in range(max(slots) + 1)]
 
     rc = projectile.client.description.render_controller(
         f"potion_{potion.key}", Query.Property("effect_id") == potion.effect_id

@@ -69,73 +69,67 @@ palm["planks"].block
 
 ## Potions
 
-A potion is a `Potion`. Add its variants and brewing recipes, then `queue()` it, which returns one item per variant. Every argument is keyword-only:
+A potion is a `Potion`. Add its variants and brewing recipes, then call `Potion.queue_all(...)` (or `queue()` per potion), which returns one item per variant. Every argument is keyword-only:
 
 ```python
 from anvil.api.vanilla import MinecraftItemTypes
 from anvil_kit.world.potions import Potion
 
-recall = Potion(
-    key="recall",                  # the effectManager effect it applies
-    title="Recall",                # "Potion of Recall"
-    color="#C710FF",
+stasis = Potion(
+    key="stasis",                  # the effectManager effect it applies
+    title="Stasis",                # "Potion of Stasis"
+    color="#FFC710",
 )
+stasis.standard(reagent=MinecraftItemTypes.Redstone(), duration=240)
 
-drinkable = recall.drinkable(duration=12)                 # seconds
-splash = recall.splash(duration=12, range=4)              # range in blocks
-lingering = recall.lingering(duration=3, radius=3, lifetime=30)  # cloud radius in blocks, lifetime in seconds
-strong_splash = recall.splash(amplifier=1, duration=24, range=6)  # counted from 0 like the game: 1 is "II"
+recall = Potion(key="recall", title="Recall", color="#C710FF")
+tier1 = recall.standard(reagent=MinecraftItemTypes.CopperIngot(), duration=12)
+recall.upgrade(source=tier1, reagent=MinecraftItemTypes.Redstone(), amplifier=1, duration=24)
 
-recall.brew(result=drinkable, reagent=MinecraftItemTypes.CopperIngot())   # from an awkward potion
-recall.brew(result=splash, reagent=MinecraftItemTypes.Gunpowder(), source=drinkable)
-recall.brew(result=strong_splash, reagent=MinecraftItemTypes.Redstone(), source=splash)
-
-items = recall.queue()
+items = Potion.queue_all([stasis, recall], catalog_group="Potions Plus")
 ```
 
-A stronger potion is the same variant again with a higher `amplifier`. Each splash and lingering potion has its own `range`, `radius` and `lifetime`, carried by the thrown projectile. `brew()` takes the variants this potion's `drinkable()`, `splash()` and `lingering()` returned. `Potion(...)` checks its values when it's created, and `queue()` raises when a potion has no variants or its key is already queued. Potions are numbered in the order they're queued; the TypeScript is written in the same build, so the numbers always match.
+For bespoke setups, add variants individually with `drinkable()`, `splash(range=)`, `lingering(radius=, lifetime=)`, and wire recipes with `brew(result=, reagent=, source=None)`. To extend a potion with a custom variant (like a placeable trap), subclass `PotionVariant` (mixing `PotionEffectParameters` into your custom component) and attach it with `potion.add(variant)` — no need to subclass `Potion`.
 
-Items and the thrown projectile use the project's Blockbench model `assets/bbmodels/potion_model.bbmodel`, which needs a `face_camera` animation.
+`Potion(...)` checks its values when it's created, and `queue()` raises when a potion has no variants or its key is already queued. Potions are numbered in the order they're queued; `queue_all()` writes the TypeScript once and optionally groups all items in the creative inventory.
+
+Items and the thrown projectile use `assets/bbmodels/potion_model.bbmodel` (with a `face_camera` animation). If the project doesn't have one yet, the kit copies its base model there on first build without overwriting an existing file.
 
 ### In game
 
-Every `register()` call writes the potions' TypeScript into `scripts/javascript/potions`. Don't edit these files, the next build overwrites them:
+`queue()` / `queue_all()` writes `scripts/javascript/potions` with only the modules the queued potions use (unused generated modules are removed). Don't edit these files, the next build overwrites them:
 
 | File            | What it does                                                    |
 | --------------- | --------------------------------------------------------------- |
-| `index.ts`      | One exported object per potion, the `POTIONS` table of them, and `registerPotions()` |
-| `potion.ts`     | The `Potion` type and helpers shared by the others              |
-| `drinkable.ts`  | The `<namespace>:potion_effect` item component every drinkable shares |
-| `splash.ts`     | Thrown splash potions landing, and the burst                    |
-| `lingering.ts`  | Thrown lingering potions landing, and their clouds              |
+| `index.ts`      | `PotionMeta` constants, `POTIONS`, `PotionKey`, `POTION_BY_KEY`, `registerPotions()`, and re-exported helpers |
+| `potion.ts`     | `PotionMeta` / `Potion` types, `getPotion()`, `spawnParticle()`, and the shared thrown projectile dispatcher |
+| `drinkable.ts`  | The `<namespace>:potion_effect` item component (written when drinkables exist) |
+| `splash.ts`     | Thrown splash potions landing, and exported `splash()` (written when splash potions exist) |
+| `lingering.ts`  | Thrown lingering potions landing, and lazily ticked clouds (written when lingering potions exist) |
 
-`index.ts` exports each potion as `<key>Potion` in camelCase (`stasis` is `stasisPotion`, `night_vision` is `nightVisionPotion`), so an effect can read its potion's data instead of repeating it:
-
-```ts
-import { stasisPotion } from "../potions";
-
-export const stasis = effectManager.registerEffect({
-	id: stasisPotion.id,
-	color: stasisPotion.color,
-	handler(entity) { ... },
-});
-```
-
-A potion only names its effect: register an effect with the same name as the potion's `key` with `effectManager` from `@starktma/minecraft-utils`, then register the potions at startup:
+`index.ts` exports `PotionKey` (a union of all queued potion keys) and `PotionEffectBehavior = Omit<EffectConfig, "id" | "color">`. Pass a `Record<PotionKey, PotionEffectBehavior | "external">` to `registerPotions()` so TypeScript checks that every potion has an effect registered (use `"external"` for effects owned by another add-on):
 
 ```ts
 import { system } from "@minecraft/server";
 import { setNamespace } from "@starktma/minecraft-utils";
 import { effectManager } from "@starktma/minecraft-utils/minecraft";
 import { NAMESPACE } from "./constants";
-import { registerPotions } from "./potions";
+import { PotionEffectBehavior, PotionKey, registerPotions } from "./potions";
 
-export { stasis } from "./effects/stasis"; // effectManager.registerEffect({ id: "stasis", ... })
+const effects: Record<PotionKey, PotionEffectBehavior> = {
+	stasis: {
+		onTick(entity) { /* ... */ },
+	},
+	recall: {
+		onTick(entity, effect) { /* ... */ },
+		onRemove(entity) { /* ... */ },
+	},
+};
 
 setNamespace(NAMESPACE);
 
 system.beforeEvents.startup.subscribe((startup) => {
-	registerPotions(startup);
+	registerPotions(startup, effects);
 	effectManager.start();
 });
 ```
