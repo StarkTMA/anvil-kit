@@ -62,7 +62,7 @@ def create(
     block.client.sound_group(sound_group)
     display_name = f"{wood.replace('_', ' ').title()} Planks"
 
-    mining = BlockDestructibleByMining(seconds_to_destroy=3)
+    mining = BlockDestructibleByMining(base_time_to_destroy=3)
     for tier, speed in AXE_SPEEDS.items():
         mining.add_item_specific_speed(
             item=ItemTagFilter(tags=Query.AllTags([MinecraftItemTags.IsAxe, tier])),

@@ -126,7 +126,7 @@ def create(
 
     block.server.components.add(
         BlockDisplayName(value=display_name),
-        BlockDestructibleByMining(seconds_to_destroy=0.2),
+        BlockDestructibleByMining(base_time_to_destroy=0.2),
         BlockGeometry(),
         BlockMaterialInstance().face(
             BlockFaceValues.All,

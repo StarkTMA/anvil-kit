@@ -116,7 +116,7 @@ def create(
         BlockSelectionBox().set_box(origin=(-8, 0, -2), size=(16, 16, 4))
     )
 
-    mining = BlockDestructibleByMining(seconds_to_destroy=1)
+    mining = BlockDestructibleByMining(base_time_to_destroy=1)
     for tier, speed in AXE_SPEEDS.items():
         mining.add_item_specific_speed(
             item=ItemTagFilter(tags=Query.AllTags([MinecraftItemTags.IsAxe, tier])),
