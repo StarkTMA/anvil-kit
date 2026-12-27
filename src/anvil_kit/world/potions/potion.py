@@ -48,7 +48,7 @@ class Potion:
     ) -> None:
         """
         Args:
-            key: The effect the potion applies, registered with `effectManager` in TypeScript.
+            key: The effect the potion applies, registered with `customEffects` in TypeScript.
                 Also names the items and textures: lowercase letters, digits and underscores.
             title: Shown in item names, like "Stasis" in "Potion of Stasis".
             color: Particle colour, like "#FF8000".
