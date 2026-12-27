@@ -55,7 +55,7 @@ def index_ts(potions: Iterable["Potion"]) -> str:
 
     lines = [
         f'import {{ {", ".join(server_imports)} }} from "@minecraft/server";\n',
-        'import { Effect, EffectConfig, effectManager } from "@starktma/minecraft-utils/minecraft";\n',
+        'import { Effect, EffectConfig, customEffects } from "@starktma/minecraft-utils/custom-effects";\n',
     ]
     if has_drinkable:
         lines.append('import { registerDrinkable } from "./drinkable";\n')
@@ -108,7 +108,7 @@ def index_ts(potions: Iterable["Potion"]) -> str:
         "\t\t][]) {\n"
         "\t\t\tconst behavior = effects[key];\n"
         '\t\t\tif (!behavior || behavior === "external") continue;\n'
-        "\t\t\tregistered[key] = effectManager.registerEffect({\n"
+        "\t\t\tregistered[key] = customEffects.registerEffect({\n"
         "\t\t\t\tid: meta.id,\n"
         "\t\t\t\tcolor: meta.color,\n"
         "\t\t\t\t...behavior,\n"
@@ -198,7 +198,7 @@ import {
 	world,
 } from "@minecraft/server";
 import { getNamespace } from "@starktma/minecraft-utils";
-import { EffectObject } from "@starktma/minecraft-utils/minecraft";
+import { EffectObject } from "@starktma/minecraft-utils/custom-effects";
 import { hexToRgba } from "@starktma/minecraft-utils/math";
 
 export interface PotionMeta {
@@ -300,15 +300,15 @@ import {
 import { getNamespace } from "@starktma/minecraft-utils";
 import {
 	EffectObject,
-	effectManager,
-} from "@starktma/minecraft-utils/minecraft";
+	customEffects,
+} from "@starktma/minecraft-utils/custom-effects";
 
 function onConsume(
 	event: ItemComponentConsumeEvent,
 	{ params }: CustomComponentParameters,
 ): void {
 	const { id, amplifier, duration } = params as EffectObject;
-	effectManager.addEffect(event.source, id, amplifier, duration);
+	customEffects.addEffect(event.source, id, amplifier, duration);
 }
 
 const drinkableComponent: ItemCustomComponent = { onConsume };
@@ -325,7 +325,7 @@ export function registerDrinkable(init: StartupEvent): void {
 _SPLASH_TS = """\
 import { Dimension, Entity, Vector3 } from "@minecraft/server";
 import { getNamespace } from "@starktma/minecraft-utils";
-import { effectManager } from "@starktma/minecraft-utils/minecraft";
+import { customEffects } from "@starktma/minecraft-utils/custom-effects";
 import {
 	Potion,
 	PotionMeta,
@@ -371,7 +371,7 @@ export function splash(
 		maxDistance: range,
 		excludeTypes: EXCLUDED_TYPES,
 	})) {
-		effectManager.addEffect(
+		customEffects.addEffect(
 			entity,
 			potion.id,
 			potion.amplifier,
@@ -384,7 +384,7 @@ export function splash(
 _LINGERING_TS = """\
 import { Dimension, Entity, system, Vector3 } from "@minecraft/server";
 import { getNamespace } from "@starktma/minecraft-utils";
-import { effectManager } from "@starktma/minecraft-utils/minecraft";
+import { customEffects } from "@starktma/minecraft-utils/custom-effects";
 import {
 	Potion,
 	PotionMeta,
@@ -463,7 +463,7 @@ function tickClouds(): void {
 			excludeTypes: EXCLUDED_TYPES,
 		})) {
 			if (cloud.affected.has(entity.id)) continue;
-			effectManager.addEffect(
+			customEffects.addEffect(
 				entity,
 				cloud.id,
 				cloud.amplifier,

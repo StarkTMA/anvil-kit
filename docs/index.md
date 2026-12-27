@@ -76,7 +76,7 @@ from anvil.api.vanilla import MinecraftItemTypes
 from anvil_kit.world.potions import Potion
 
 stasis = Potion(
-    key="stasis",                  # the effectManager effect it applies
+    key="stasis",                  # the customEffects effect it applies
     title="Stasis",                # "Potion of Stasis"
     color="#FFC710",
 )
@@ -112,7 +112,7 @@ Items and the thrown projectile use `assets/bbmodels/potion_model.bbmodel` (with
 ```ts
 import { system } from "@minecraft/server";
 import { setNamespace } from "@starktma/minecraft-utils";
-import { effectManager } from "@starktma/minecraft-utils/minecraft";
+import { customEffects } from "@starktma/minecraft-utils/custom-effects";
 import { NAMESPACE } from "./constants";
 import { PotionEffectBehavior, PotionKey, registerPotions } from "./potions";
 
@@ -130,6 +130,6 @@ setNamespace(NAMESPACE);
 
 system.beforeEvents.startup.subscribe((startup) => {
 	registerPotions(startup, effects);
-	effectManager.start();
+	customEffects.start();
 });
 ```

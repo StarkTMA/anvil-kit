@@ -103,6 +103,13 @@ def test_runtime_is_split_into_modules_when_all_variants_used(tmp_path, monkeypa
     assert ":lingering_lifetime`" in lingering
     assert "excludeTypes: EXCLUDED_TYPES" in lingering
     assert "system.clearRun(tickHandle)" in lingering
+    for name in ("index", *SCRIPTS):
+        content = _read(tmp_path, f"{name}.ts")
+        assert 'from "@starktma/minecraft-utils/custom-effects"' in content
+        assert "@starktma/minecraft-utils/minecraft" not in content
+        assert "effectManager" not in content
+        if name != "potion":
+            assert "customEffects." in content
     for name in SCRIPTS:
         assert "NAMESPACE" not in _read(tmp_path, f"{name}.ts")
 
