@@ -1,8 +1,9 @@
-import re
 from dataclasses import dataclass
 
 import pytest
 from anvil.api.blocks.components import BlockCustomComponent
+from anvil.api.textures import ItemTexturesObject
+from anvil.lib.blockbench import _Blockbench
 from anvil.lib.jsonmodel import json_field
 
 from anvil_kit.world.potions import (
@@ -14,14 +15,8 @@ from anvil_kit.world.potions import (
     Splash,
 )
 from anvil_kit.world.potions import potion as potion_module
-from anvil_kit.world.potions.projectile import add_render_controller
-from anvil_kit.world.potions.scaffold import (
-    GENERATED_HEADER,
-    OUTPUT_DIRECTORY,
-    SCRIPTS,
-    potion_name,
-    write_typescript,
-)
+from anvil_kit.world.potions.assets import copy_base_model
+from anvil_kit.world.potions.projectile import add_render_controller, create_projectile
 from anvil_kit.world.potions.variants import PotionEffect, Thrown
 
 
@@ -29,153 +24,6 @@ def _potion(key: str, effect_id: int, **values) -> Potion:
     potion = Potion(key=key, title=key.title(), color="#FF8000", **values)
     potion.effect_id = effect_id
     return potion
-
-
-def _read(tmp_path, name: str) -> str:
-    return (tmp_path / OUTPUT_DIRECTORY / name).read_text(encoding="utf-8")
-
-
-def test_index_lists_each_potion_as_potion_meta(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    stasis = _potion("stasis", 0)
-    stasis.drinkable()
-    stasis.splash()
-    stasis.lingering()
-    magnet = _potion("magnet", 7)
-    magnet.drinkable()
-    write_typescript([stasis, magnet])
-
-    index = _read(tmp_path, "index.ts")
-    assert "NAMESPACE" not in index
-    assert (
-        'export const stasisPotion: PotionMeta = {\n\tid: "stasis",\n\tcolor: "#ff8000",\n};'
-        in index
-    )
-    assert (
-        'export const magnetPotion: PotionMeta = {\n\tid: "magnet",\n\tcolor: "#ff8000",\n};'
-        in index
-    )
-    assert "\t0: stasisPotion,\n\t7: magnetPotion,\n" in index
-    assert 'export type PotionKey = "stasis" | "magnet";' in index
-    assert "\tstasis: stasisPotion,\n\tmagnet: magnetPotion,\n" in index
-    assert "export type PotionEffectBehavior =" in index
-    assert "amplifier: 0" not in index
-    assert "duration: 0" not in index
-    assert "effectId" not in index
-    assert "splashRange" not in index
-    assert "{{" not in index
-
-
-def test_runtime_is_split_into_modules_when_all_variants_used(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    stasis = _potion("stasis", 0)
-    stasis.drinkable()
-    stasis.splash()
-    stasis.lingering()
-    write_typescript([stasis])
-
-    written = sorted(path.name for path in (tmp_path / OUTPUT_DIRECTORY).iterdir())
-    assert written == sorted(["index.ts", *(f"{name}.ts" for name in SCRIPTS)])
-
-    index = _read(tmp_path, "index.ts")
-    for name in ("drinkable", "lingering", "splash"):
-        assert f'from "./{name}";' in index
-    assert "registerDrinkable(init);" in index
-    assert "subscribeSplash(POTIONS)" in index
-    assert "subscribeLingering(POTIONS)" in index
-    assert 'export { splash } from "./splash";' in index
-
-    drinkable = _read(tmp_path, "drinkable.ts")
-    assert "`${getNamespace()}:potion_effect`" in drinkable
-    assert "const drinkableComponent: ItemCustomComponent = { onConsume };" in drinkable
-    assert "export function registerThrownHandler(" in _read(tmp_path, "potion.ts")
-    splash = _read(tmp_path, "splash.ts")
-    assert "registerThrownHandler(SPLASH, potions, onSplashHit)" in splash
-    assert ":splash_range`" in splash
-    assert "excludeTypes: EXCLUDED_TYPES" in splash
-    assert (
-        "export function splash(\n\tdimension: Dimension,\n\tlocation: Vector3,"
-        in splash
-    )
-    lingering = _read(tmp_path, "lingering.ts")
-    assert "registerThrownHandler(LINGERING, potions, addCloud)" in lingering
-    assert ":lingering_radius`" in lingering
-    assert ":lingering_lifetime`" in lingering
-    assert "excludeTypes: EXCLUDED_TYPES" in lingering
-    assert "system.clearRun(tickHandle)" in lingering
-    for name in ("index", *SCRIPTS):
-        content = _read(tmp_path, f"{name}.ts")
-        assert 'from "@starktma/minecraft-utils/custom-effects"' in content
-        assert "@starktma/minecraft-utils/minecraft" not in content
-        assert "effectManager" not in content
-        if name != "potion":
-            assert "customEffects." in content
-    for name in SCRIPTS:
-        assert "NAMESPACE" not in _read(tmp_path, f"{name}.ts")
-
-
-def test_selective_emission_and_stale_cleanup(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    output = tmp_path / OUTPUT_DIRECTORY
-    output.mkdir(parents=True)
-    # Seed a stale generated file and a user-owned file
-    (output / "splash.ts").write_text(GENERATED_HEADER + "// old\n", encoding="utf-8")
-    (output / "custom.ts").write_text("// user owned\n", encoding="utf-8")
-
-    only_drinkable = _potion("heal", 0)
-    only_drinkable.drinkable()
-    write_typescript([only_drinkable])
-
-    written = sorted(path.name for path in output.iterdir())
-    assert written == ["custom.ts", "drinkable.ts", "index.ts", "potion.ts"]
-    index = _read(tmp_path, "index.ts")
-    assert "worldLoad" not in index
-    assert 'from "./splash"' not in index
-    assert 'from "./lingering"' not in index
-    assert "export { splash }" not in index
-
-    # Lingering only: drinkable.ts removed, splash.ts absent, lingering.ts added
-    only_lingering = _potion("mist", 0)
-    only_lingering.lingering()
-    write_typescript([only_lingering])
-
-    written = sorted(path.name for path in output.iterdir())
-    assert written == ["custom.ts", "index.ts", "lingering.ts", "potion.ts"]
-    index = _read(tmp_path, "index.ts")
-    assert "registerDrinkable" not in index
-    assert "subscribeSplash" not in index
-    assert "subscribeLingering(POTIONS)" in index
-
-
-def test_every_import_points_at_a_written_module(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    stasis = _potion("stasis", 0)
-    stasis.drinkable()
-    stasis.splash()
-    stasis.lingering()
-    write_typescript([stasis])
-
-    for path in (tmp_path / OUTPUT_DIRECTORY).iterdir():
-        for module in re.findall(r'from "\./(\w+)";', path.read_text(encoding="utf-8")):
-            assert (
-                path.parent / f"{module}.ts"
-            ).is_file(), f"{path.name} imports ./{module}"
-
-
-def test_rewriting_the_same_index_leaves_the_file_alone(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    stasis = _potion("stasis", 0)
-    stasis.drinkable()
-    write_typescript([stasis])
-    index = tmp_path / OUTPUT_DIRECTORY / "index.ts"
-    first = index.stat().st_mtime_ns
-    write_typescript([stasis])
-    assert index.stat().st_mtime_ns == first
-
-
-def test_potion_objects_are_named_after_the_effect():
-    assert potion_name(_potion("stasis", 0)) == "stasisPotion"
-    assert potion_name(_potion("night_vision", 1)) == "nightVisionPotion"
 
 
 @pytest.mark.parametrize(
@@ -188,6 +36,14 @@ def test_potion_objects_are_named_after_the_effect():
 def test_potion_explains_mistakes(values, message):
     with pytest.raises(ValueError, match=message):
         Potion(**({"key": "stasis", "title": "Stasis", "color": "#FF8000"} | values))
+
+
+def test_potion_optional_title_and_color():
+    potion = Potion(key="night_vision")
+    assert potion.title == "Night Vision"
+    assert potion.color is None
+    with pytest.raises(ValueError, match="color must be a hex colour"):
+        Potion(key="night_vision", color="blue")
 
 
 def test_ranges_must_be_above_zero():
@@ -224,10 +80,16 @@ def test_custom_variant_via_add_and_public_helpers():
     lev = _potion("levitation", 0)
     trap = lev.add(Trap(duration=5))
     assert lev.variants == [trap]
+    assert trap.item_name(lev) == "trap_levitation_0_5"
     assert trap.display_name(lev) == "Trap of Levitation\\n§9Levitation I (00:05)"
     assert trap.texture_name(lev) == "levitation_trap_potion"
     assert trap.projectile_slot(lev) is None
-    assert trap.script_module() is None
+
+    heal = _potion("healing", 1)
+    instant = Drinkable(amplifier=1, duration=0)
+    assert instant.item_name(heal) == "base_healing_1_0"
+    assert instant.display_name(heal) == "Potion of Healing\\n§9Healing II"
+    assert instant.effect(heal) == {"id": "healing", "amplifier": 1, "duration": 1}
 
 
 def test_brewing_needs_the_potions_own_variants():
@@ -251,10 +113,8 @@ def test_queue_needs_variants_and_a_new_key(monkeypatch):
         duplicate.queue()
 
 
-def test_queue_all_writes_once_and_registers_catalog(tmp_path, monkeypatch):
+def test_queue_registers_effect_ids_and_recipes(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    writes = []
-    catalog_calls = []
     recipes = []
 
     class FakeRecipe:
@@ -275,16 +135,6 @@ def test_queue_all_writes_once_and_registers_catalog(tmp_path, monkeypatch):
     monkeypatch.setattr(potion_module, "copy_base_model", lambda: None)
     monkeypatch.setattr(potion_module, "PotionMixingRecipe", FakeRecipe)
     monkeypatch.setattr(potion_module, "add_render_controller", lambda *args: None)
-    monkeypatch.setattr(
-        potion_module,
-        "write_typescript",
-        lambda potions: writes.append([p.key for p in potions]),
-    )
-    monkeypatch.setattr(
-        potion_module,
-        "add_creative_group",
-        lambda name, items, icon=None: catalog_calls.append((name, items, icon)),
-    )
     monkeypatch.setattr(
         Drinkable,
         "create_item",
@@ -309,11 +159,9 @@ def test_queue_all_writes_once_and_registers_catalog(tmp_path, monkeypatch):
     tier1 = recall.standard(reagent="minecraft:copper_ingot", duration=12)
     recall.upgrade(source=tier1, reagent="minecraft:redstone", amplifier=1, duration=24)
 
-    items = Potion.queue_all([stasis, recall], catalog_group="Potions Plus")
+    items = [*stasis.queue(), *recall.queue()]
 
-    assert writes == [["stasis", "recall"]]
     assert len(items) == 7
-    assert catalog_calls == [("Potions Plus", items, None)]
     assert (stasis.effect_id, recall.effect_id) == (0, 1)
     assert len(recipes) == 8
     assert recipes[0][2:] == ("minecraft:copper_ingot", "recall_0")
@@ -391,7 +239,6 @@ def test_render_controller_indexes_by_projectile_type():
         class client:
             description = FakeClientDesc()
 
-    # Lingering only (type=2): slot 2 must be lingering texture even with no splash
     add_render_controller(
         FakeProjectile, _potion("mist", 0), {2: "mist_lingering_potion"}
     )
@@ -410,7 +257,6 @@ def test_render_controller_indexes_by_projectile_type():
     added_textures.clear()
     recorded_arrays.clear()
 
-    # Lingering added before Splash: slot 1 must still be splash, slot 2 lingering
     add_render_controller(
         FakeProjectile,
         _potion("swap", 1),
@@ -445,38 +291,65 @@ def test_effect_parameters_mix_into_other_components():
     }
 
 
-def test_thrown_variants_set_their_projectile_type():
-    events = {}
+@pytest.fixture
+def projectile(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(_Blockbench, "_loaded_blockbench_models", {})
+    monkeypatch.setattr(
+        ItemTexturesObject, "add_icon", lambda self, *args, **kwargs: None
+    )
+    copy_base_model()
+    return create_projectile()
 
-    class FakeEvent:
-        def __init__(self, name):
-            self.properties = events.setdefault(name, {})
 
-        def add_property(self, name, value):
-            self.properties[name] = value
-
-    class FakeProjectile:
-        class server:
-            event = FakeEvent
-
+def test_thrown_variants_set_projectile_properties(projectile):
     stasis = _potion("stasis", 3)
-    Splash(amplifier=1, range=2.5).setup_projectile(stasis, 1, FakeProjectile)
+    Splash(amplifier=1, range=2.5).setup_projectile(stasis, 1, projectile)
     Lingering(duration=20, radius=4, lifetime=10).setup_projectile(
-        stasis, 2, FakeProjectile
+        stasis, 2, projectile
     )
 
-    assert events["stasis_splash_1"] == {
-        "duration": 2700,
-        "amplifier": 1,
-        "type": 1,
-        "effect_id": 3,
-        "splash_range": 2.5,
+    entity = projectile.server._document.__json__()["minecraft:entity"]
+    events = entity["events"]
+    groups = entity["component_groups"]
+
+    assert "test:effect_stasis" not in groups
+    assert events["test:stasis_splash_1"]["set_property"] == {
+        "test:duration": 2700,
+        "test:amplifier": 1,
+        "test:type": 1,
+        "test:effect_id": 3,
+        "test:splash_range": 2.5,
     }
-    assert events["stasis_lingering_2"] == {
-        "duration": 400,
-        "amplifier": 0,
-        "type": 2,
-        "effect_id": 3,
-        "lingering_radius": 4,
-        "lingering_lifetime": 200,
+    assert events["test:stasis_lingering_2"]["set_property"] == {
+        "test:duration": 400,
+        "test:amplifier": 0,
+        "test:type": 2,
+        "test:effect_id": 3,
+        "test:lingering_radius": 4,
+        "test:lingering_lifetime": 200,
     }
+
+
+def test_thrown_item_projectile_event_matches_entity_event(projectile):
+    stasis = _potion("stasis", 0)
+    splash = Splash()
+    lingering = Lingering()
+
+    splash_item = splash.create_item(stasis, 1, projectile)
+    splash.setup_projectile(stasis, 1, projectile)
+    lingering_item = lingering.create_item(stasis, 2, projectile)
+    lingering.setup_projectile(stasis, 2, projectile)
+
+    events = projectile.server._document.__json__()["minecraft:entity"]["events"]
+    splash_entity = splash_item.server._document.__json__()["minecraft:item"][
+        "components"
+    ]["minecraft:projectile"]["projectile_entity"]
+    lingering_entity = lingering_item.server._document.__json__()["minecraft:item"][
+        "components"
+    ]["minecraft:projectile"]["projectile_entity"]
+
+    assert splash_entity == "test:potion_projectile<test:stasis_splash_1>"
+    assert "test:stasis_splash_1" in events
+    assert lingering_entity == "test:potion_projectile<test:stasis_lingering_2>"
+    assert "test:stasis_lingering_2" in events
