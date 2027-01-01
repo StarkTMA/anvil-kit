@@ -1,13 +1,9 @@
-"""The project files potions need besides their items: the base Blockbench model and the
-optional creative group."""
+"""The project files potions need besides their items: the base Blockbench model."""
 
 import shutil
 from pathlib import Path
 
 import click
-from anvil.api.items.crafting import CraftingItemCatalog
-from anvil.api.items.items import Item
-from anvil.lib.jsonmodel.enums import ItemCategory
 
 MODEL = "potion_model"
 BASE_MODELS = Path(__file__).parent / "models"
@@ -32,17 +28,3 @@ def copy_base_model() -> None:
             fg="yellow",
         )
     )
-
-
-def add_creative_group(
-    group_name: str, items: list[Item], icon: Item | None = None
-) -> None:
-    """Group potion items together under Equipment in the creative inventory."""
-    if not items:
-        return
-    CraftingItemCatalog().add_group(
-        ItemCategory.Equipment,
-        group_name,
-        icon or items[0],
-        items,
-    ).queue()

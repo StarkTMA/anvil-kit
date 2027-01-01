@@ -1,7 +1,6 @@
 """`Potion`: one custom potion, its variants and brewing recipes."""
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 from anvil.api.actors.entity import Entity
@@ -9,9 +8,8 @@ from anvil.api.items.crafting import PotionMixingRecipe
 from anvil.api.items.items import Item
 from anvil.api.vanilla import MinecraftItemTypes
 
-from .assets import add_creative_group, copy_base_model
+from .assets import copy_base_model
 from .projectile import add_render_controller, create_projectile
-from .scaffold import write_typescript
 from .variants import Drinkable, Lingering, PotionVariant, Splash
 
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
@@ -26,13 +24,12 @@ class _Recipe:
 
 
 class Potion:
-    """A custom potion. Add its variants and brewing recipes, then `queue()` it
-    (or pass a list to `Potion.queue_all()`):
+    """A custom potion. Add its variants and brewing recipes, then `queue()` it:
 
     ```python
     stasis = Potion(key="stasis", title="Stasis", color="#FFC710")
     stasis.standard(reagent=MinecraftItemTypes.Redstone(), duration=240)
-    items = Potion.queue_all([stasis], catalog_group="Potions Plus")
+    items = stasis.queue()
     ```
     """
 
@@ -43,15 +40,16 @@ class Potion:
         self,
         *,
         key: str,
-        title: str,
-        color: str,
+        title: str | None = None,
+        color: str | None = None,
     ) -> None:
         """
         Args:
             key: The effect the potion applies, registered with `customEffects` in TypeScript.
                 Also names the items and textures: lowercase letters, digits and underscores.
-            title: Shown in item names, like "Stasis" in "Potion of Stasis".
-            color: Particle colour, like "#FF8000".
+            title: Shown in item names, like "Stasis" in "Potion of Stasis". Defaults to
+                title-cased `key`.
+            color: Optional particle colour, like "#FF8000".
         """
         name = f"Potion {key!r}"
         if not isinstance(key, str) or not _KEY.fullmatch(key):
@@ -59,13 +57,15 @@ class Potion:
                 f"{name}: key must be lowercase letters, digits and underscores, "
                 "starting with a letter, like 'night_vision'."
             )
-        if not isinstance(color, str) or not _HEX_COLOR.fullmatch(color):
+        if color is not None and (
+            not isinstance(color, str) or not _HEX_COLOR.fullmatch(color)
+        ):
             raise ValueError(
                 f"{name}: color must be a hex colour like '#FF8000', got {color!r}."
             )
 
         self.key = key
-        self.title = title
+        self.title = key.replace("_", " ").title() if title is None else title
         self.color = color
         self.variants: list[PotionVariant] = []
         self.effect_id = -1
@@ -128,7 +128,8 @@ class Potion:
         lingering_reagent: Item | str | None = None,
     ) -> tuple[Drinkable, Splash, Lingering]:
         """Add drinkable, splash and lingering variants with the standard brewing chain:
-        Awkward + `reagent` -> drinkable -> (+Gunpowder) splash -> (+Dragon's Breath) lingering."""
+        Awkward + `reagent` -> drinkable -> (+Gunpowder) splash -> (+Dragon's Breath) lingering.
+        """
         drinkable = self.drinkable(
             amplifier=amplifier, duration=duration, use_duration=use_duration
         )
@@ -243,10 +244,9 @@ class Potion:
                 )
         self._recipes.append(_Recipe(result, reagent, source))
 
-    def queue(self, *, _write_scripts: bool = True) -> list[Item]:
-        """Make the items, projectile events (if any variant is thrown) and brewing recipes,
-        and rewrite the potions' TypeScript in `scripts/javascript/potions`. Returns the items
-        in the order the variants were added."""
+    def queue(self) -> list[Item]:
+        """Make the items, projectile events (if any variant is thrown) and brewing recipes.
+        Returns the items in the order the variants were added."""
         if not self.variants:
             raise ValueError(
                 f"Potion '{self.key}' has no variants. Add one with .drinkable(), .splash(), "
@@ -287,26 +287,6 @@ class Potion:
             brewing.queue()
 
         Potion._queued.append(self)
-        if _write_scripts:
-            write_typescript(Potion._queued)
-        return items
-
-    @classmethod
-    def queue_all(
-        cls,
-        potions: Iterable["Potion"],
-        *,
-        catalog_group: str | None = None,
-        catalog_icon: Item | None = None,
-    ) -> list[Item]:
-        """Queue every potion in `potions`, write the TypeScript once, and optionally put
-        all generated items into one creative inventory group."""
-        items: list[Item] = []
-        for potion in potions:
-            items.extend(potion.queue(_write_scripts=False))
-        write_typescript(cls._queued)
-        if catalog_group is not None and items:
-            add_creative_group(catalog_group, items, icon=catalog_icon)
         return items
 
     @classmethod

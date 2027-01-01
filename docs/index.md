@@ -69,7 +69,7 @@ palm["planks"].block
 
 ## Potions
 
-A potion is a `Potion`. Add its variants and brewing recipes, then call `Potion.queue_all(...)` (or `queue()` per potion), which returns one item per variant. Every argument is keyword-only:
+A potion is a `Potion`. Add its variants and brewing recipes, then call `queue()` on each potion, which returns one item per variant. Every argument is keyword-only:
 
 ```python
 from anvil.api.vanilla import MinecraftItemTypes
@@ -86,50 +86,30 @@ recall = Potion(key="recall", title="Recall", color="#C710FF")
 tier1 = recall.standard(reagent=MinecraftItemTypes.CopperIngot(), duration=12)
 recall.upgrade(source=tier1, reagent=MinecraftItemTypes.Redstone(), amplifier=1, duration=24)
 
-items = Potion.queue_all([stasis, recall], catalog_group="Potions Plus")
+stasis_items = stasis.queue()
+recall_items = recall.queue()
 ```
 
 For bespoke setups, add variants individually with `drinkable()`, `splash(range=)`, `lingering(radius=, lifetime=)`, and wire recipes with `brew(result=, reagent=, source=None)`. To extend a potion with a custom variant (like a placeable trap), subclass `PotionVariant` (mixing `PotionEffectParameters` into your custom component) and attach it with `potion.add(variant)` — no need to subclass `Potion`.
 
-`Potion(...)` checks its values when it's created, and `queue()` raises when a potion has no variants or its key is already queued. Potions are numbered in the order they're queued; `queue_all()` writes the TypeScript once and optionally groups all items in the creative inventory.
+`Potion(...)` checks its values when it's created, and `queue()` raises when a potion has no variants or its key is already queued. Potions are numbered in the order they're queued, and `queue()` returns the created items in the order the variants were added.
 
 Items and the thrown projectile use `assets/bbmodels/potion_model.bbmodel` (with a `face_camera` animation). If the project doesn't have one yet, the kit copies its base model there on first build without overwriting an existing file.
 
 ### In game
 
-`queue()` / `queue_all()` writes `scripts/javascript/potions` with only the modules the queued potions use (unused generated modules are removed). Don't edit these files, the next build overwrites them:
-
-| File            | What it does                                                    |
-| --------------- | --------------------------------------------------------------- |
-| `index.ts`      | `PotionMeta` constants, `POTIONS`, `PotionKey`, `POTION_BY_KEY`, `registerPotions()`, and re-exported helpers |
-| `potion.ts`     | `PotionMeta` / `Potion` types, `getPotion()`, `spawnParticle()`, and the shared thrown projectile dispatcher |
-| `drinkable.ts`  | The `<namespace>:potion_effect` item component (written when drinkables exist) |
-| `splash.ts`     | Thrown splash potions landing, and exported `splash()` (written when splash potions exist) |
-| `lingering.ts`  | Thrown lingering potions landing, and lazily ticked clouds (written when lingering potions exist) |
-
-`index.ts` exports `PotionKey` (a union of all queued potion keys) and `PotionEffectBehavior = Omit<EffectConfig, "id" | "color">`. Pass a `Record<PotionKey, PotionEffectBehavior | "external">` to `registerPotions()` so TypeScript checks that every potion has an effect registered (use `"external"` for effects owned by another add-on):
+`anvil_kit.world.potions` does not generate any TypeScript. Pass your registered effects to `@starktma/minecraft-utils/potions` in the same order as `potion.queue()` calls so each projectile's `effect_id` resolves directly to the matching effect (and uses its `color`):
 
 ```ts
 import { system } from "@minecraft/server";
 import { setNamespace } from "@starktma/minecraft-utils";
-import { customEffects } from "@starktma/minecraft-utils/custom-effects";
-import { NAMESPACE } from "./constants";
-import { PotionEffectBehavior, PotionKey, registerPotions } from "./potions";
-
-const effects: Record<PotionKey, PotionEffectBehavior> = {
-	stasis: {
-		onTick(entity) { /* ... */ },
-	},
-	recall: {
-		onTick(entity, effect) { /* ... */ },
-		onRemove(entity) { /* ... */ },
-	},
-};
+import { potions } from "@starktma/minecraft-utils/potions";
+import { registerEffects } from "./effects";
 
 setNamespace(NAMESPACE);
 
 system.beforeEvents.startup.subscribe((startup) => {
-	registerPotions(startup, effects);
-	customEffects.start();
+	const effects = registerEffects();
+	potions.register(startup, effects);
 });
 ```
