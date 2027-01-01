@@ -1,15 +1,19 @@
 name: Release Notes
 
 # Separate from pr.yml so that editing the description re-runs this check
-# without re-running the test suite.
+# without re-running the test suite. No `branches` filter: retargeting a PR
+# away from main runs the skipped job below, superseding an earlier failure.
 on:
     pull_request:
-        branches:
-            - main
         types: [opened, synchronize, reopened, edited]
+
+concurrency:
+    group: release-notes-${{ github.event.pull_request.head.repo.full_name }}-${{ github.head_ref }}
+    cancel-in-progress: true
 
 jobs:
     release-notes:
+        if: github.base_ref == 'main'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
