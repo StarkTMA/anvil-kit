@@ -1,14 +1,5 @@
-"""Custom potions: drinkable, splash and lingering variants, brewing recipes, and the
-TypeScript that applies them in game."""
+"""Custom potions: an item per effect, amplifier and duration, and its brewing recipes."""
 
-from .potion import Potion
-from .variants import Drinkable, Lingering, PotionEffectParameters, PotionVariant, Splash
+from .potion import Drinkable, Lingering, Potion, PotionEffect, Splash, Thrown
 
-__all__ = [
-    "Drinkable",
-    "Lingering",
-    "Potion",
-    "PotionEffectParameters",
-    "PotionVariant",
-    "Splash",
-]
+__all__ = ["Drinkable", "Lingering", "Potion", "PotionEffect", "Splash", "Thrown"]

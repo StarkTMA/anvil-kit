@@ -18,7 +18,7 @@ create_wood_set("maple", WoodBlock.SAPLING)
 | Kit | What it makes |
 | --- | --- |
 | `anvil_kit.blocks.wood_set` | A complete wood set: planks, logs, slabs, stairs, fences, doors, signs, boats, leaves, saplings, with recipes and scripts. |
-| `anvil_kit.world.potions` | Potion variants (drinkable, splash, lingering) and brewing recipes. |
+| `anvil_kit.world.potions` | Drinkable, splash, lingering and custom potions, and their brewing recipes. |
 | `anvil_kit.world.ldtk` | A Minecraft world from an [LDtk](https://ldtk.io) map. Needs the `ldtk` extra. |
 | `anvil_kit.actors.materials` | Entity outline materials. |
 

@@ -1,7 +1,9 @@
 """The one projectile entity shared by every thrown potion."""
 
-from typing import TYPE_CHECKING
+import shutil
+from pathlib import Path
 
+import click
 from anvil.api.actors.components import (
     BandwidthValues,
     EntityBodyRotationBlocked,
@@ -13,33 +15,30 @@ from anvil.api.actors.components import (
     EntityPushableByEntity,
 )
 from anvil.api.actors.entity import Entity
-from anvil.api.logic.molang import Query
 
-if TYPE_CHECKING:
-    from .potion import Potion
+BASE_MODEL = Path(__file__).parent / "models" / "potion_model.bbmodel"
 
 
 def create_projectile() -> Entity:
-    """Create a single universal projectile entity for all thrown potion types."""
+    """Make the projectile, which the first thrown potion queues. Also copies the base
+    `potion_model.bbmodel` into the project if it has none, never overwriting an existing one."""
+    model = Path("assets") / "bbmodels" / BASE_MODEL.name
+    if not model.exists():
+        model.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(BASE_MODEL, model)
+        click.secho(
+            f"\r[INFO]: {model} not found. Copied the base potion model there to finish.",
+            fg="yellow",
+        )
+
     entity = Entity("potion_projectile")
-    entity.server.description.config(is_spawnable=False)
-
-    entity.server.description.add_int_property("amplifier", (0, 255), default=0)
-    entity.server.description.add_int_property("duration", (1, 2**31 - 1), default=1)
-    entity.server.description.add_int_property(
-        "type", (0, 2**31 - 1), default=0, client_sync=True
-    )
-    entity.server.description.add_int_property(
-        "effect_id", (0, 2**31 - 1), default=0, client_sync=True
-    )
-    entity.server.description.add_float_property("splash_range", (0, 256), default=4)
-    entity.server.description.add_float_property(
-        "lingering_radius", (0, 256), default=3
-    )
-    entity.server.description.add_int_property(
-        "lingering_lifetime", (1, 2**31 - 1), default=600
-    )
-
+    server = entity.server.description
+    server.config(is_spawnable=False)
+    server.add_int_property("amplifier", (0, 255))
+    server.add_int_property("duration", (1, 2**31 - 1), default=1)
+    server.add_float_property("radius", (0, 256), default=4)
+    server.add_int_property("lifetime", (1, 2**31 - 1), default=600)
+    server.add_int_property("texture", (0, 2**31 - 1), client_sync=True)
     entity.client.description.animation("potion_model", "face_camera", True)
     entity.client.description.add_geometry("potion_model")
 
@@ -63,29 +62,4 @@ def create_projectile() -> Entity:
         ),
         EntityBodyRotationBlocked(),
     )
-
-    entity.queue()
     return entity
-
-
-def add_render_controller(
-    projectile: Entity, potion: "Potion", slots: dict[int, str]
-) -> None:
-    """Draw `potion`'s thrown textures on the projectile indexed directly by `type`."""
-    if not slots:
-        return
-
-    unique_textures = list(dict.fromkeys(slots.values()))
-    for texture in unique_textures:
-        projectile.client.description.add_texture(
-            blockbench="potion_model", color=texture
-        )
-
-    fallback = unique_textures[0]
-    textures = [slots.get(index, fallback) for index in range(max(slots) + 1)]
-
-    rc = projectile.client.description.render_controller(
-        f"potion_{potion.key}", Query.Property("effect_id") == potion.effect_id
-    )
-    rc.set_geometry("potion_model")
-    rc.texture_array(f"potion_{potion.key}", textures, Query.Property("type"))
