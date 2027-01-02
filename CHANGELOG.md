@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A potion is now an `Item` made from an effect name, an amplifier and a duration: `Drinkable("burn", 0, 240)`, `Splash("burn", 0, 240)` or `Lingering("burn", 0, 60)`. `brew(reagent, source=None)` adds one recipe. The old `Potion(key=, title=, color=)` with its variants, `standard()`, `upgrade()` and `add()` is gone, along with `PotionVariant` and `PotionEffectParameters`. Item names and textures are unchanged.
+- New kinds of potion subclass `Potion`, and new kinds of thrown potion subclass `Thrown`, which can set its own `radius`, `lifetime` and `flight`. Every thrown potion shares one projectile.
+- A thrown potion carries its effect name and its type as entity families, so the order potions are queued in no longer matters. The projectile's `effect_id`, `type`, `splash_range`, `lingering_radius` and `lingering_lifetime` properties are replaced by `radius`, `lifetime` and `texture`. This needs the `@starktma/minecraft-utils` release that has `potions.onLand`.
+
 ## 0.1.4
 
 - Potions are made with one keyword-only class: `Potion(key=, title=, color=, ...)`, then `drinkable()`, `splash(range=)` and `lingering(radius=, lifetime=)` to add variants (call one again with a higher `amplifier` for a stronger potion), `brew(result=, reagent=, source=None)`, and `queue()`, which returns the items. `PotionAPI`, `PotionConfig`, `Brewing` and the variant classes are no longer exported, and `effect_id` is gone: potions are numbered in the order they're queued. `effect_key`, `effect_title` and `color_hex` are now `key`, `title` and `color`.

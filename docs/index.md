@@ -43,7 +43,7 @@ A set with saplings needs `tree`, the feature they grow into (a `Feature`, its i
 
 ### World
 
-- **`anvil_kit.world.potions`**: potion variants (drinkable, splash, lingering), brewing recipes and the TypeScript that applies them in game. See [Potions](#potions).
+- **`anvil_kit.world.potions`**: drinkable, splash, lingering and custom potions, and their brewing recipes. See [Potions](#potions).
 - **`anvil_kit.world.ldtk`**: builds a Minecraft world from an [LDtk](https://ldtk.io) map. Needs the `ldtk` extra.
 
 ### Actors
@@ -69,36 +69,39 @@ palm["planks"].block
 
 ## Potions
 
-A potion is a `Potion`. Add its variants and brewing recipes, then call `queue()` on each potion, which returns one item per variant. Every argument is keyword-only:
+A potion is an `Item` made from the name of its effect, an amplifier (0 is "I") and a duration in seconds. `Drinkable`, `Splash` and `Lingering` are the kinds the kit has:
 
 ```python
 from anvil.api.vanilla import MinecraftItemTypes
-from anvil_kit.world.potions import Potion
+from anvil_kit.world.potions import Drinkable, Lingering, Splash
 
-stasis = Potion(
-    key="stasis",                  # the customEffects effect it applies
-    title="Stasis",                # "Potion of Stasis"
-    color="#FFC710",
-)
-stasis.standard(reagent=MinecraftItemTypes.Redstone(), duration=240)
-
-recall = Potion(key="recall", title="Recall", color="#C710FF")
-tier1 = recall.standard(reagent=MinecraftItemTypes.CopperIngot(), duration=12)
-recall.upgrade(source=tier1, reagent=MinecraftItemTypes.Redstone(), amplifier=1, duration=24)
-
-stasis_items = stasis.queue()
-recall_items = recall.queue()
+drinkable = Drinkable("stasis", 0, 240).brew(MinecraftItemTypes.Redstone()).queue()
+splash = Splash("stasis", 0, 240).brew(MinecraftItemTypes.Gunpowder(), drinkable).queue()
+Lingering("stasis", 0, 60).brew(MinecraftItemTypes.DragonBreath(), splash).queue()
 ```
 
-For bespoke setups, add variants individually with `drinkable()`, `splash(range=)`, `lingering(radius=, lifetime=)`, and wire recipes with `brew(result=, reagent=, source=None)`. To extend a potion with a custom variant (like a placeable trap), subclass `PotionVariant` (mixing `PotionEffectParameters` into your custom component) and attach it with `potion.add(variant)` — no need to subclass `Potion`.
+- The item is named `<type>_<effect>_<amplifier>_<duration>`, such as `splash_stasis_0_240`, and uses the texture `<effect>_<type>_potion`.
+- `brew(reagent, source=None)` adds one brewing recipe. Leave `source` out to brew from an awkward potion, and call it again for another recipe.
+- Thrown potions take a `radius` in blocks: `Splash("stasis", 0, 240, radius=7)`.
 
-`Potion(...)` checks its values when it's created, and `queue()` raises when a potion has no variants or its key is already queued. Potions are numbered in the order they're queued, and `queue()` returns the created items in the order the variants were added.
+For a new kind of potion, subclass `Potion`, set `type` and `display`, and add its components after `super().__init__()`. For a new kind of thrown potion, subclass `Thrown`:
+
+```python
+class Trap(Thrown):
+    type = "trap"
+    display = "Trap Potion"
+    radius = 2
+    lifetime = 60
+    flight = EntityProjectile(gravity=0.1, power=0.3)  # optional
+```
+
+Every thrown potion shares one projectile entity. `radius` and `lifetime` are passed to the type's function in TypeScript, see below.
 
 Items and the thrown projectile use `assets/bbmodels/potion_model.bbmodel` (with a `face_camera` animation). If the project doesn't have one yet, the kit copies its base model there on first build without overwriting an existing file.
 
 ### In game
 
-`anvil_kit.world.potions` does not generate any TypeScript. Pass your registered effects to `@starktma/minecraft-utils/potions` in the same order as `potion.queue()` calls so each projectile's `effect_id` resolves directly to the matching effect (and uses its `color`):
+`anvil_kit.world.potions` does not generate any TypeScript. Pass your effects to `@starktma/minecraft-utils/potions` in any order. Each effect's `id` must match the effect name of its potions. A thrown potion carries that name and its `type` as entity families, and uses the effect's `color`. Call `onLand` for each thrown type of your own; `splash` and `lingering` are built in:
 
 ```ts
 import { system } from "@minecraft/server";
@@ -111,5 +114,9 @@ setNamespace(NAMESPACE);
 system.beforeEvents.startup.subscribe((startup) => {
 	const effects = registerEffects();
 	potions.register(startup, effects);
+});
+
+potions.onLand("trap", ({ dimension, location, effect, radius, lifetime }) => {
+	// runs where a trap potion lands
 });
 ```
